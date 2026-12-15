@@ -21,8 +21,14 @@ interface CustomerDao {
     @Query("SELECT * FROM customers WHERE mobileNumber = :mobile LIMIT 1")
     suspend fun getByMobile(mobile: String): CustomerEntity?
 
+    @Query("SELECT * FROM customers ORDER BY createdAtMillis DESC")
+    fun observeAllCustomers(): Flow<List<CustomerEntity>>
+
     @Query("SELECT COUNT(*) FROM customers")
     suspend fun countCustomers(): Int
+
+    @Query("UPDATE customers SET verificationStatus = :status WHERE id = :customerId")
+    suspend fun updateVerificationStatus(customerId: String, status: String)
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: CustomerEntity)

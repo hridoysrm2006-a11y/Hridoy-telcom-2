@@ -94,7 +94,10 @@ class LoginViewModel(
         }
     }
 
-    fun submitLogin(onSuccess: () -> Unit) {
+    fun submitLogin(
+        onCustomerSuccess: () -> Unit,
+        onAdminSuccess: (mustChangePassword: Boolean) -> Unit
+    ) {
         val current = _uiState.value
         val identifierValid = current.identifier.trim().isNotEmpty()
         val passwordValid = current.password.isNotEmpty()
@@ -112,9 +115,13 @@ class LoginViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, generalError = LoginErrorKey.NONE) }
             when (val result = authRepository.login(current.identifier, current.password)) {
-                is AuthResult.Success -> {
+                is AuthResult.CustomerSuccess -> {
                     _uiState.update { it.copy(isLoading = false, password = "") }
-                    onSuccess()
+                    onCustomerSuccess()
+                }
+                is AuthResult.AdminSuccess -> {
+                    _uiState.update { it.copy(isLoading = false, password = "") }
+                    onAdminSuccess(result.mustChangePassword)
                 }
                 is AuthResult.Error -> {
                     val errorKey = when (result.messageKey) {
@@ -181,7 +188,7 @@ class LoginViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isResetLoading = true, resetError = ResetErrorKey.NONE) }
             when (authRepository.resetPassword(state.resetMobile, state.resetNewPassword)) {
-                is AuthResult.Success -> {
+                is AuthResult.CustomerSuccess, is AuthResult.AdminSuccess -> {
                     _uiState.update {
                         it.copy(
                             isResetLoading = false,

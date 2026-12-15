@@ -136,7 +136,35 @@ data class LocalizedStrings(
     val logoutButton: String,
     val logoutConfirmTitle: String,
     val logoutConfirmMessage: String,
-    val confirmLogout: String
+    val confirmLogout: String,
+
+    // Admin Auth & Dashboard
+    val adminBadge: String,
+    val adminForcePasswordTitle: String,
+    val adminForcePasswordSubtitle: String,
+    val errorPasswordSameAsInitial: String,
+    val adminNavHome: String,
+    val adminNavCustomers: String,
+    val adminNavAddMemo: String,
+    val adminNavReports: String,
+    val adminNavSettings: String,
+    val adminTotalCustomers: String,
+    val adminVerifiedCustomers: String,
+    val adminIncompleteProfiles: String,
+    val adminTotalMemos: String,
+    val adminOutstandingDue: String,
+    val adminMonthlyWork: String,
+    val adminMonthlyCollection: String,
+    val adminNewRegistrations: String,
+    val adminNoCustomersYet: String,
+    val adminSearchCustomersHint: String,
+    val adminVerifyButton: String,
+    val adminCorrectionButton: String,
+    val adminBlockButton: String,
+    val adminUnblockButton: String,
+    val adminChangePassword: String,
+    val adminMemoGeneratorReady: String,
+    val adminReportsReady: String
 )
 
 object AppStrings {
@@ -265,7 +293,34 @@ object AppStrings {
         logoutButton = "Log Out",
         logoutConfirmTitle = "Log Out?",
         logoutConfirmMessage = "You can sign back in anytime with your mobile number and password.",
-        confirmLogout = "Log Out"
+        confirmLogout = "Log Out",
+
+        adminBadge = "ADMIN PANEL",
+        adminForcePasswordTitle = "Set New Admin Password",
+        adminForcePasswordSubtitle = "For security, you must change your initial Admin password before accessing the console.",
+        errorPasswordSameAsInitial = "New password must be different from your current password.",
+        adminNavHome = "Home",
+        adminNavCustomers = "Customers",
+        adminNavAddMemo = "Add Memo",
+        adminNavReports = "Reports",
+        adminNavSettings = "Settings",
+        adminTotalCustomers = "Total Customers",
+        adminVerifiedCustomers = "Verified",
+        adminIncompleteProfiles = "Pending Review",
+        adminTotalMemos = "Total Memos",
+        adminOutstandingDue = "Outstanding Due",
+        adminMonthlyWork = "Monthly Work",
+        adminMonthlyCollection = "Collection",
+        adminNewRegistrations = "Customer Registrations",
+        adminNoCustomersYet = "No registered customers yet. Self-registered customers will appear here for verification.",
+        adminSearchCustomersHint = "Search by name, mobile, or HT-ID",
+        adminVerifyButton = "Verify",
+        adminCorrectionButton = "Correction",
+        adminBlockButton = "Block",
+        adminUnblockButton = "Unblock",
+        adminChangePassword = "Change Admin Password",
+        adminMemoGeneratorReady = "Memo Generator & Quick Services will be enabled in Phase 3.",
+        adminReportsReady = "Monthly Accounting & Carry-Forward Approvals will be enabled in Phase 4."
     )
 
     private val bn = LocalizedStrings(
@@ -393,7 +448,34 @@ object AppStrings {
         logoutButton = "লগ আউট",
         logoutConfirmTitle = "লগ আউট করবেন?",
         logoutConfirmMessage = "আপনি যেকোনো সময় মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে আবার লগইন করতে পারবেন।",
-        confirmLogout = "লগ আউট"
+        confirmLogout = "লগ আউট",
+
+        adminBadge = "অ্যাডমিন প্যানেল",
+        adminForcePasswordTitle = "নতুন অ্যাডমিন পাসওয়ার্ড সেট করুন",
+        adminForcePasswordSubtitle = "নিরাপত্তার জন্য অ্যাডমিন প্যানেলে প্রবেশের আগে প্রাথমিক পাসওয়ার্ড পরিবর্তন করা বাধ্যতামূলক।",
+        errorPasswordSameAsInitial = "নতুন পাসওয়ার্ডটি আগের পাসওয়ার্ডের চেয়ে আলাদা হতে হবে।",
+        adminNavHome = "হোম",
+        adminNavCustomers = "কাস্টমার",
+        adminNavAddMemo = "নতুন মেমো",
+        adminNavReports = "রিপোর্ট",
+        adminNavSettings = "সেটিংস",
+        adminTotalCustomers = "মোট কাস্টমার",
+        adminVerifiedCustomers = "ভেরিফায়েড",
+        adminIncompleteProfiles = "অপেক্ষমাণ",
+        adminTotalMemos = "মোট মেমো",
+        adminOutstandingDue = "মোট বকেয়া",
+        adminMonthlyWork = "মাসিক কাজ",
+        adminMonthlyCollection = "মাসিক আদায়",
+        adminNewRegistrations = "নতুন কাস্টমার নিবন্ধন",
+        adminNoCustomersYet = "এখনও কোনো কাস্টমার নিবন্ধিত হয়নি। নতুন নিবন্ধনগুলো এখানে দেখা যাবে।",
+        adminSearchCustomersHint = "নাম, মোবাইল বা HT-ID দিয়ে খুঁজুন",
+        adminVerifyButton = "ভেরিফাই",
+        adminCorrectionButton = "সংশোধন",
+        adminBlockButton = "ব্লক",
+        adminUnblockButton = "আনব্লক",
+        adminChangePassword = "অ্যাডমিন পাসওয়ার্ড পরিবর্তন",
+        adminMemoGeneratorReady = "মেমো জেনারেটর ও কুইক সার্ভিস Phase 3-এ যুক্ত হবে।",
+        adminReportsReady = "মাসিক হিসাব ও ক্যারি-ফরওয়ার্ড অনুমোদন Phase 4-এ যুক্ত হবে।"
     )
 
     fun forLanguage(language: AppLanguage): LocalizedStrings =

@@ -14,13 +14,24 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
+enum class SessionRole {
+    ADMIN,
+    CUSTOMER
+}
+
+data class ActiveSession(
+    val userId: String,
+    val role: SessionRole
+)
+
 private val Context.sessionDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "hridoy_telecom_session"
 )
 
 class SessionPreferences(private val context: Context) {
     private object Keys {
-        val CUSTOMER_ID = stringPreferencesKey("logged_in_customer_id")
+        val USER_ID = stringPreferencesKey("logged_in_customer_id")
+        val USER_ROLE = stringPreferencesKey("logged_in_user_role")
         val SESSION_EXPIRES_AT = longPreferencesKey("session_expires_at_millis")
         val LANGUAGE_CODE = stringPreferencesKey("app_language_code")
         val DEVICE_ID = stringPreferencesKey("device_id")
@@ -32,10 +43,16 @@ class SessionPreferences(private val context: Context) {
         private const val SESSION_TTL_MILLIS = 30L * 24L * 60L * 60L * 1000L
     }
 
-    val activeCustomerId: Flow<String?> = context.sessionDataStore.data.map { prefs ->
-        val id = prefs[Keys.CUSTOMER_ID]
+    val activeSession: Flow<ActiveSession?> = context.sessionDataStore.data.map { prefs ->
+        val id = prefs[Keys.USER_ID]
         val expiresAt = prefs[Keys.SESSION_EXPIRES_AT] ?: 0L
-        if (id != null && System.currentTimeMillis() < expiresAt) id else null
+        if (id != null && System.currentTimeMillis() < expiresAt) {
+            val roleName = prefs[Keys.USER_ROLE] ?: SessionRole.CUSTOMER.name
+            val role = SessionRole.entries.firstOrNull { it.name == roleName } ?: SessionRole.CUSTOMER
+            ActiveSession(userId = id, role = role)
+        } else {
+            null
+        }
     }
 
     val currentLanguage: Flow<AppLanguage> = context.sessionDataStore.data.map { prefs ->
@@ -43,9 +60,10 @@ class SessionPreferences(private val context: Context) {
         AppLanguage.entries.firstOrNull { it.code == code } ?: AppLanguage.ENGLISH
     }
 
-    suspend fun saveSession(customerId: String) {
+    suspend fun saveSession(userId: String, role: SessionRole) {
         context.sessionDataStore.edit { prefs ->
-            prefs[Keys.CUSTOMER_ID] = customerId
+            prefs[Keys.USER_ID] = userId
+            prefs[Keys.USER_ROLE] = role.name
             prefs[Keys.SESSION_EXPIRES_AT] = System.currentTimeMillis() + SESSION_TTL_MILLIS
             if (prefs[Keys.DEVICE_ID] == null) {
                 prefs[Keys.DEVICE_ID] = UUID.randomUUID().toString()
@@ -57,7 +75,8 @@ class SessionPreferences(private val context: Context) {
 
     suspend fun clearSession() {
         context.sessionDataStore.edit { prefs ->
-            prefs.remove(Keys.CUSTOMER_ID)
+            prefs.remove(Keys.USER_ID)
+            prefs.remove(Keys.USER_ROLE)
             prefs.remove(Keys.SESSION_EXPIRES_AT)
         }
     }

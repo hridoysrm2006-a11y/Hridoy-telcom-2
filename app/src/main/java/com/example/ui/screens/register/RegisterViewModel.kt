@@ -151,7 +151,7 @@ class RegisterViewModel(
             )
 
             when (result) {
-                is AuthResult.Success -> {
+                is AuthResult.CustomerSuccess, is AuthResult.AdminSuccess -> {
                     _uiState.update { it.copy(isSubmitting = false, password = "", confirmPassword = "") }
                     onSuccess()
                 }

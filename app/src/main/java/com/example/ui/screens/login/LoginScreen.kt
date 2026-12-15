@@ -88,7 +88,8 @@ import com.example.ui.theme.PureWhite
 @Composable
 fun LoginScreen(
     viewModel: LoginViewModel,
-    onLoginSuccess: () -> Unit,
+    onCustomerLoginSuccess: () -> Unit,
+    onAdminLoginSuccess: (mustChangePassword: Boolean) -> Unit,
     onNavigateToRegister: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -245,7 +246,7 @@ fun LoginScreen(
                             keyboardActions = KeyboardActions(
                                 onDone = {
                                     focusManager.clearFocus()
-                                    viewModel.submitLogin(onLoginSuccess)
+                                    viewModel.submitLogin(onCustomerLoginSuccess, onAdminLoginSuccess)
                                 }
                             ),
                             trailingIcon = {
@@ -326,7 +327,7 @@ fun LoginScreen(
                         Button(
                             onClick = {
                                 focusManager.clearFocus()
-                                viewModel.submitLogin(onLoginSuccess)
+                                viewModel.submitLogin(onCustomerLoginSuccess, onAdminLoginSuccess)
                             },
                             enabled = !uiState.isLoading,
                             shape = RoundedCornerShape(14.dp),

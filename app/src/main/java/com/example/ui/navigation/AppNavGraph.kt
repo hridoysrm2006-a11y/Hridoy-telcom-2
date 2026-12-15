@@ -9,6 +9,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.AppContainer
+import com.example.domain.model.AuthSessionState
+import com.example.ui.screens.admin.AdminDashboardScreen
+import com.example.ui.screens.admin.AdminForcePasswordScreen
+import com.example.ui.screens.admin.AdminViewModel
 import com.example.ui.screens.dashboard.CustomerDashboardScreen
 import com.example.ui.screens.dashboard.CustomerDashboardViewModel
 import com.example.ui.screens.login.LoginScreen
@@ -20,21 +24,48 @@ object AppRoutes {
     const val LOGIN = "login"
     const val REGISTER = "register"
     const val CUSTOMER_DASHBOARD = "customer_dashboard"
+    const val ADMIN_FORCE_PASSWORD = "admin_force_password"
+    const val ADMIN_DASHBOARD = "admin_dashboard"
 }
 
 @Composable
 fun HridoyTelecomNavHost(appContainer: AppContainer) {
     val navController = rememberNavController()
-    val activeCustomer by appContainer.authRepository.activeCustomer.collectAsStateWithLifecycle(
-        initialValue = null
+    val sessionState by appContainer.authRepository.authSessionState.collectAsStateWithLifecycle(
+        initialValue = AuthSessionState.Unauthenticated
     )
 
-    LaunchedEffect(activeCustomer) {
+    LaunchedEffect(sessionState) {
         val currentRoute = navController.currentDestination?.route
-        if (activeCustomer != null && currentRoute != AppRoutes.CUSTOMER_DASHBOARD) {
-            navController.navigate(AppRoutes.CUSTOMER_DASHBOARD) {
-                popUpTo(0) { inclusive = true }
-                launchSingleTop = true
+        when (val state = sessionState) {
+            is AuthSessionState.Customer -> {
+                if (currentRoute != AppRoutes.CUSTOMER_DASHBOARD) {
+                    navController.navigate(AppRoutes.CUSTOMER_DASHBOARD) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+            is AuthSessionState.Admin -> {
+                val target = if (state.mustChangePassword) {
+                    AppRoutes.ADMIN_FORCE_PASSWORD
+                } else {
+                    AppRoutes.ADMIN_DASHBOARD
+                }
+                if (currentRoute != target) {
+                    navController.navigate(target) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+            AuthSessionState.Unauthenticated -> {
+                if (currentRoute != AppRoutes.LOGIN && currentRoute != AppRoutes.REGISTER && currentRoute != null) {
+                    navController.navigate(AppRoutes.LOGIN) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
             }
         }
     }
@@ -49,8 +80,19 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
             )
             LoginScreen(
                 viewModel = loginViewModel,
-                onLoginSuccess = {
+                onCustomerLoginSuccess = {
                     navController.navigate(AppRoutes.CUSTOMER_DASHBOARD) {
+                        popUpTo(AppRoutes.LOGIN) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onAdminLoginSuccess = { mustChangePassword ->
+                    val target = if (mustChangePassword) {
+                        AppRoutes.ADMIN_FORCE_PASSWORD
+                    } else {
+                        AppRoutes.ADMIN_DASHBOARD
+                    }
+                    navController.navigate(target) {
                         popUpTo(AppRoutes.LOGIN) { inclusive = true }
                         launchSingleTop = true
                     }
@@ -85,6 +127,42 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
             )
             CustomerDashboardScreen(
                 viewModel = dashboardViewModel,
+                onLoggedOut = {
+                    navController.navigate(AppRoutes.LOGIN) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(AppRoutes.ADMIN_FORCE_PASSWORD) {
+            val adminViewModel: AdminViewModel = viewModel(
+                factory = AdminViewModel.Factory(appContainer.authRepository)
+            )
+            AdminForcePasswordScreen(
+                viewModel = adminViewModel,
+                onPasswordChanged = {
+                    navController.navigate(AppRoutes.ADMIN_DASHBOARD) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onLoggedOut = {
+                    navController.navigate(AppRoutes.LOGIN) {
+                        popUpTo(0) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(AppRoutes.ADMIN_DASHBOARD) {
+            val adminViewModel: AdminViewModel = viewModel(
+                factory = AdminViewModel.Factory(appContainer.authRepository)
+            )
+            AdminDashboardScreen(
+                viewModel = adminViewModel,
                 onLoggedOut = {
                     navController.navigate(AppRoutes.LOGIN) {
                         popUpTo(0) { inclusive = true }

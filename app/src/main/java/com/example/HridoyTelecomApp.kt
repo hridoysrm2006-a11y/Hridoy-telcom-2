@@ -13,6 +13,7 @@ class AppContainer(application: Application) {
     val authRepository: AuthRepository by lazy {
         CustomerAuthRepositoryImpl(
             customerDao = database.customerDao(),
+            adminDao = database.adminDao(),
             sessionPreferences = sessionPreferences
         )
     }
