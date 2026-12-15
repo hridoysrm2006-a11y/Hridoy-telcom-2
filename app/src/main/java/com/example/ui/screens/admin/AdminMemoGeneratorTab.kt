@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PictureAsPdf
@@ -60,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -604,6 +606,25 @@ fun AdminMemoGeneratorTab(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            Button(
+                                onClick = {
+                                    val pdf = PdfReportGenerator.generateMemoPdf(context, memo, settings)
+                                    viewModel.recordMemoPrinted(memo.internalId)
+                                    ShareHelper.saveToDownloads(context, pdf)
+                                        .onSuccess { saved ->
+                                            viewModel.showStatus("Saved to ${saved.locationLabel}")
+                                        }
+                                        .onFailure { err ->
+                                            viewModel.showStatus(err.localizedMessage ?: "Download failed.")
+                                        }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = DeepGreen),
+                                modifier = Modifier.testTag("admin_memo_download_${memo.memoNumber}")
+                            ) {
+                                Icon(Icons.Rounded.Download, null, Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Download")
+                            }
                             OutlinedButton(
                                 onClick = {
                                     val pdf = PdfReportGenerator.generateMemoPdf(context, memo, settings)

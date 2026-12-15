@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.example.core.notifications.PushNotificationStatusCard
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -244,12 +245,13 @@ fun CustomerMemosTab(
                                     monthMemos,
                                     settings
                                 )
-                                ShareHelper.shareFile(
-                                    context,
-                                    pkgPdf,
-                                    "application/pdf",
-                                    "Save Monthly Package (${uiState.selectedMemoMonth})"
-                                )
+                                ShareHelper.saveToDownloads(context, pkgPdf)
+                                    .onSuccess { saved ->
+                                        viewModel.showStatus("Saved to ${saved.locationLabel}")
+                                    }
+                                    .onFailure { err ->
+                                        viewModel.showStatus(err.localizedMessage ?: "Download failed.")
+                                    }
                             }
                         },
                         enabled = monthMemos.isNotEmpty(),
@@ -359,13 +361,31 @@ fun CustomerMemosTab(
                                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                Button(
+                                    onClick = {
+                                        val pdf = PdfReportGenerator.generateMemoPdf(context, memo, settings)
+                                        ShareHelper.saveToDownloads(context, pdf)
+                                            .onSuccess { saved ->
+                                                viewModel.showStatus("Saved to ${saved.locationLabel}")
+                                            }
+                                            .onFailure { err ->
+                                                viewModel.showStatus(err.localizedMessage ?: "Download failed.")
+                                            }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = DeepGreen),
+                                    modifier = Modifier.testTag("customer_memo_download_${memo.memoNumber}")
+                                ) {
+                                    Icon(Icons.Rounded.Download, null, Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Download")
+                                }
                                 OutlinedButton(onClick = {
                                     val pdf = PdfReportGenerator.generateMemoPdf(context, memo, settings)
-                                    ShareHelper.shareFile(context, pdf, "application/pdf", "Save Memo #${memo.memoNumber}")
+                                    ShareHelper.shareFile(context, pdf, "application/pdf", "Share Memo #${memo.memoNumber}")
                                 }) {
                                     Icon(Icons.Rounded.PictureAsPdf, null, Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("PDF")
+                                    Text("Share")
                                 }
                                 OutlinedButton(onClick = {
                                     val pdf = PdfReportGenerator.generateMemoPdf(context, memo, settings)
@@ -447,9 +467,17 @@ fun CustomerMemosTab(
                         }
                         TextButton(onClick = {
                             val pdf = PdfReportGenerator.generatePaymentReceiptPdf(context, p, settings)
-                            ShareHelper.shareFile(context, pdf, "application/pdf", "Payment Receipt")
+                            ShareHelper.saveToDownloads(context, pdf)
+                                .onSuccess { saved ->
+                                    viewModel.showStatus("Saved to ${saved.locationLabel}")
+                                }
+                                .onFailure { err ->
+                                    viewModel.showStatus(err.localizedMessage ?: "Download failed.")
+                                }
                         }) {
-                            Text("Receipt PDF", color = DeepGreen)
+                            Icon(Icons.Rounded.Download, null, tint = DeepGreen, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Download PDF", color = DeepGreen)
                         }
                     }
                 }
@@ -574,6 +602,8 @@ fun CustomerNotificationsTab(
                 }
             }
         }
+
+        PushNotificationStatusCard(isAdmin = false)
 
         if (notifications.isEmpty()) {
             Surface(

@@ -52,6 +52,7 @@ data class DashboardUiState(
     val editCompanyName: String = "",
     val editEmail: String = "",
     val isSavingProfile: Boolean = false,
+    val isRefreshing: Boolean = false,
     val profileSavedBanner: Boolean = false,
     val statusMessage: String? = null,
     val syncStatusInfo: SyncStatusInfo? = null
@@ -116,9 +117,29 @@ class CustomerDashboardViewModel(
     }
 
     fun syncCloudNow() {
+        refreshHome()
+    }
+
+    fun refreshHome() {
+        if (_uiState.value.isRefreshing) return
         viewModelScope.launch {
-            val info = shopRepository.syncWithSupabaseIfConfigured()
-            _uiState.update { it.copy(syncStatusInfo = info, statusMessage = info.message) }
+            _uiState.update { it.copy(isRefreshing = true) }
+            val start = System.currentTimeMillis()
+            val info = try {
+                shopRepository.syncWithSupabaseIfConfigured()
+            } finally {
+                val elapsed = System.currentTimeMillis() - start
+                if (elapsed < 350L) {
+                    kotlinx.coroutines.delay(350L - elapsed)
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    isRefreshing = false,
+                    syncStatusInfo = info,
+                    statusMessage = info.message
+                )
+            }
         }
     }
 

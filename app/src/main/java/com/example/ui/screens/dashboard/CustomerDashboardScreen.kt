@@ -86,6 +86,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -116,6 +119,7 @@ import com.example.core.export.ShareHelper
 import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.AppStrings
 import com.example.core.i18n.LocalizedStrings
+import com.example.core.notifications.RequestPushPermissionEffect
 import com.example.core.qr.QrHelper
 import com.example.core.util.Formatters
 import com.example.domain.model.CustomerProfile
@@ -162,6 +166,8 @@ fun CustomerDashboardScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val language by viewModel.currentLanguage.collectAsStateWithLifecycle()
     val strings = AppStrings.forLanguage(language)
+
+    RequestPushPermissionEffect()
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(uiState.statusMessage) {
@@ -303,6 +309,8 @@ fun CustomerDashboardScreen(
                             settings = settings,
                             strings = strings,
                             currentLanguage = language,
+                            isRefreshing = uiState.isRefreshing,
+                            onRefreshHome = viewModel::refreshHome,
                             onToggleLanguage = viewModel::setLanguage,
                             onOpenMonthlySummary = viewModel::openMonthlySummary,
                             onOpenDigitalCard = viewModel::openDigitalCard,
@@ -683,6 +691,7 @@ fun CustomerDashboardScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomerHomeTab(
     customer: CustomerProfile,
@@ -690,6 +699,8 @@ private fun CustomerHomeTab(
     settings: ShopSettings,
     strings: LocalizedStrings,
     currentLanguage: AppLanguage,
+    isRefreshing: Boolean,
+    onRefreshHome: () -> Unit,
     onToggleLanguage: (AppLanguage) -> Unit,
     onOpenMonthlySummary: () -> Unit,
     onOpenDigitalCard: () -> Unit,
@@ -698,14 +709,34 @@ private fun CustomerHomeTab(
     onNavigateToProfile: () -> Unit,
     onSyncCloudNow: () -> Unit
 ) {
-    Column(
+    val pullRefreshState = rememberPullToRefreshState()
+
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefreshHome,
+        state = pullRefreshState,
+        contentAlignment = Alignment.TopCenter,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullRefreshState,
+                isRefreshing = isRefreshing,
+                containerColor = PureWhite,
+                color = DeepGreen,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        },
         modifier = Modifier
-            .widthIn(max = 640.dp)
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .fillMaxSize()
+            .testTag("customer_home_pull_refresh")
     ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth().statusBarsPadding(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -957,6 +988,7 @@ private fun CustomerHomeTab(
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
+        }
     }
 }
 

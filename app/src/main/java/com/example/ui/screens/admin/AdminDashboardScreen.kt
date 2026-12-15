@@ -75,6 +75,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -99,6 +102,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.core.i18n.AppLanguage
 import com.example.core.i18n.AppStrings
 import com.example.core.i18n.LocalizedStrings
+import com.example.core.notifications.PushNotificationStatusCard
+import com.example.core.notifications.RequestPushPermissionEffect
 import com.example.core.util.Formatters
 import com.example.domain.model.AppNotification
 import com.example.domain.model.CustomerProfile
@@ -149,6 +154,8 @@ fun AdminDashboardScreen(
     var showQrScanner by remember { mutableStateOf(false) }
     var showAddCustomerDialog by remember { mutableStateOf(false) }
     var showNotificationsSheet by remember { mutableStateOf(false) }
+
+    RequestPushPermissionEffect()
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(uiState.statusMessage) {
@@ -267,6 +274,8 @@ fun AdminDashboardScreen(
                                 settings = settings,
                                 strings = strings,
                                 language = language,
+                                isRefreshing = uiState.isRefreshing,
+                                onRefreshHome = viewModel::refreshHome,
                                 onToggleLanguage = viewModel::setLanguage,
                                 onUpdateStatus = viewModel::updateCustomerStatus,
                                 onOpenCustomerDetail = { viewModel.selectCustomer(it) },
@@ -390,6 +399,7 @@ fun AdminDashboardScreen(
                         }
                     }
                 }
+                PushNotificationStatusCard(isAdmin = true)
                 if (adminNotifications.isEmpty()) {
                     Text("No alerts yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
@@ -507,6 +517,7 @@ fun AdminDashboardScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AdminHomeTab(
     customers: List<CustomerProfile>,
@@ -518,6 +529,8 @@ private fun AdminHomeTab(
     settings: ShopSettings,
     strings: LocalizedStrings,
     language: AppLanguage,
+    isRefreshing: Boolean,
+    onRefreshHome: () -> Unit,
     onToggleLanguage: (AppLanguage) -> Unit,
     onUpdateStatus: (String, VerificationStatus) -> Unit,
     onOpenCustomerDetail: (String) -> Unit,
@@ -555,14 +568,33 @@ private fun AdminHomeTab(
     val openSupportCount = supportTickets.count { it.status != SupportStatus.RESOLVED }
     val todayWinner = fridayWinners.firstOrNull { it.fridayDateKey == todayKey }
     val highDueCustomers = customers.filter { it.totalDue >= settings.highDueThreshold }
+    val pullRefreshState = rememberPullToRefreshState()
 
-    Column(
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefreshHome,
+        state = pullRefreshState,
+        contentAlignment = Alignment.TopCenter,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullRefreshState,
+                isRefreshing = isRefreshing,
+                containerColor = PureWhite,
+                color = DeepGreen,
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+        },
         modifier = Modifier
-            .widthIn(max = 700.dp)
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .fillMaxSize()
+            .testTag("admin_home_pull_refresh")
     ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 700.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -759,6 +791,7 @@ private fun AdminHomeTab(
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
+        }
         }
     }
 }
