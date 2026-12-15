@@ -1,15 +1,13 @@
 package com.example.ui.navigation
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -17,6 +15,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.AppContainer
 import com.example.domain.model.AuthSessionState
+import com.example.ui.components.BrandLoadingScreen
 import com.example.ui.screens.admin.AdminDashboardScreen
 import com.example.ui.screens.admin.AdminForcePasswordScreen
 import com.example.ui.screens.admin.AdminViewModel
@@ -26,7 +25,7 @@ import com.example.ui.screens.login.LoginScreen
 import com.example.ui.screens.login.LoginViewModel
 import com.example.ui.screens.register.RegisterScreen
 import com.example.ui.screens.register.RegisterViewModel
-import com.example.ui.theme.DeepGreen
+import kotlinx.coroutines.delay
 
 object AppRoutes {
     const val LOGIN = "login"
@@ -42,19 +41,27 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
     val sessionState by appContainer.authRepository.authSessionState.collectAsStateWithLifecycle(
         initialValue = null
     )
+    var splashCompleted by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        if (!splashCompleted) {
+            delay(1000L)
+            splashCompleted = true
+        }
+    }
 
     val resolvedState = sessionState
-    if (resolvedState == null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(color = DeepGreen)
+    val showLoading = resolvedState == null || !splashCompleted
+
+    Crossfade(
+        targetState = showLoading,
+        animationSpec = tween(durationMillis = 320),
+        label = "launch_crossfade"
+    ) { loading ->
+        if (loading || resolvedState == null) {
+            BrandLoadingScreen()
+            return@Crossfade
         }
-        return
-    }
 
     val startDestination = when (resolvedState) {
         is AuthSessionState.Customer -> AppRoutes.CUSTOMER_DASHBOARD
@@ -217,4 +224,5 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
             )
         }
     }
+}
 }

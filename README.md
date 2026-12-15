@@ -47,3 +47,18 @@ To deploy to Supabase:
 1. Run `supabase db push` (or execute `001_hridoy_telecom_schema.sql` in the Supabase SQL Editor).
 2. Set `FCM_SERVER_KEY` (optional, for push dispatch) in Supabase Edge Function Secrets and deploy `supabase functions deploy scheduled-jobs`.
 3. Schedule `scheduled-jobs` hourly (and daily at 01:00 UTC = 07:00 AM `Asia/Dhaka`).
+
+---
+
+## GitHub Actions Direct APK Build
+
+A ready-to-run workflow is included at `.github/workflows/build-apk.yml`.
+
+1. Push this project to GitHub (or export ZIP and upload/push to your repository).
+2. *(Optional for live Cloud Sync inside GitHub-built APKs)* Go to your GitHub repo **Settings → Secrets and variables → Actions → New repository secret** and add:
+   - `SUPABASE_URL`
+   - `SUPABASE_ANON_KEY`
+   - `ADMIN_INITIAL_PASSWORD`
+3. Open the **Actions** tab → **Build Hridoy Telecom APK** (runs automatically on every push to `main`/`master`, or click **Run workflow** manually).
+4. Once finished, download **`HridoyTelecom-APK`** (`HridoyTelecom.apk`) directly from the **Artifacts** section at the bottom of the workflow run.
+
