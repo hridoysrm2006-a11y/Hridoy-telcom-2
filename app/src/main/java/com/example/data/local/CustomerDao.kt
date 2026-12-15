@@ -24,6 +24,12 @@ interface CustomerDao {
     @Query("SELECT * FROM customers ORDER BY createdAtMillis DESC")
     fun observeAllCustomers(): Flow<List<CustomerEntity>>
 
+    @Query("SELECT * FROM customers")
+    suspend fun getAll(): List<CustomerEntity>
+
+    @Query("SELECT * FROM customers WHERE qrToken = :qrToken LIMIT 1")
+    suspend fun findByQrToken(qrToken: String): CustomerEntity?
+
     @Query("SELECT COUNT(*) FROM customers")
     suspend fun countCustomers(): Int
 
@@ -32,6 +38,9 @@ interface CustomerDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: CustomerEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: CustomerEntity)
 
     @Update
     suspend fun update(entity: CustomerEntity)

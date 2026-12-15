@@ -1,47 +1,49 @@
 # Hridoy Telecom — Android Application
 
-**Hridoy Telecom** is a native Android application (Kotlin + Jetpack Compose + Material 3) for shop management and customer services, supporting **English and Bengali (`EN / বাংলা`)** with `Asia/Dhaka` timezone formatting.
+**Hridoy Telecom** is a production-ready native Android application (Kotlin + Jetpack Compose + Material 3) built for shop management and customer services, supporting **English & Bengali (`EN / বাংলা`)** in **Bangladesh timezone (`Asia/Dhaka`)**.
 
 ---
 
-## Current Status: Phase 1 (Ready to Run — No Extra Keys Needed Yet)
+## Implemented Features (All Phases Complete)
 
-Right now, you do **not** need to add any API keys, database URLs, or extra files inside the APK to run and test Phase 1.
+### 1. Unified Authentication & Role Routing
+- **Single Unified Login Screen**: Accepts Customer Mobile Number (`01XXXXXXXXX`), Customer ID (`HT-XXXX`), or `Admin` username without displaying role toggles or Admin login hints.
+- **Secure Role Routing & Rate Limiting**: Session persistence via DataStore, login rate limiting after failed attempts, password reset sheet, and mandatory first-login password change for `Admin`.
+- **Customer Registration**: Self-registration (with Photo Picker via `PickVisualMedia`) and Admin-assisted creation generating unique `HT-XXXX` IDs and opaque QR card tokens.
 
-## Admin Account Provisioning
+### 2. Admin Panel
+- **Command Dashboard**: Real-time KPIs (Total Customers, Verified, Pending Review, Total/Paid/Due Memos, Today's Work, Monthly Work, Monthly Collection, Prior Month Due), High-Due alerts, Notification Center with unread badge, and Quick Actions.
+- **Customer Management & Digital QR Scanner**: Search customers, verify/request correction/block/unblock profiles, create customers, inspect lifetime ledger/payment history, record FIFO payments & auditable corrections, adjust loyalty points, send WhatsApp due reminders, and scan customer Digital QR Cards using **CameraX + ZXing**.
+- **Quick Services & Transactional Memo Generator**: Manage quick telecom services (`Photocopy`, `Color Print`, `Lamination`, `Compose`, `Online Application`, `SIM / Recharge`, etc.), generate non-resetting 4-digit sequential memos (`1001+`) with unlimited rows, discounts, Friday 50% promo (up to ৳100), loyalty points redemption, edit/duplicate/cancel with full audit history, PDF export, Android Print (`PrintManager`), and WhatsApp sharing.
+- **Operations & Reports**: Monthly accounting (`Asia/Dhaka`) with manual Carry-Forward approvals (no duplicate debt), **PDF & Excel CSV** exports, Customer Payment Request review (`Approve & FIFO` / `Reject`), Support ticket replies, Friday Lucky Customer draw, Announcements, Audit Logs, and Full JSON Backup / Restore via Android SAF.
 
-To enable the `Admin` account without hardcoding any password in source code:
-
-1. Open the **Secrets** panel in Google AI Studio.
-2. Add a secret named `ADMIN_INITIAL_PASSWORD` with your chosen initial password.
-3. Log in on the unified login screen using username `Admin` and that password—you will be prompted to set a new password immediately after your first login.
-
-### What Works Right Now
-1. **Customer Login Screen**
-   - Unified login using mobile number (`01XXXXXXXXX`) or Customer ID (`HT-1001`) + password.
-   - Show/hide password toggle, Forgot Password reset sheet, and login rate limiting.
-2. **Customer Registration Screen**
-   - Self-registration with Full Name, Mobile Number, Password, Confirm Password, Address, optional Company Name, optional Email, and optional Profile Photo (Android Photo Picker).
-   - Generates a unique Customer ID (`HT-XXXX`) and opaque QR token.
-3. **Customer Home Dashboard**
-   - Verification status banner, Total Work Amount / Paid / Due summary, Loyalty Points, Customer Ranking, Current Month Work Summary, Digital Customer Card QR view, and 5-tab navigation (`Home`, `My Memos`, `Alerts`, `Support`, `Profile`).
+### 3. Customer Portal
+- **Financial & Loyalty Home**: Total Work / Paid / Due summary, Loyalty Points (10 pts / ৳1,000 + ledger & redemption rate), Automatic Customer Ranking (`New`, `Regular`, `VIP`, `High Due`), Friday Lucky Winner banner, and Digital Customer Card with scannable QR code.
+- **Monthly Work Summary**: Strictly displays **Service Name, Quantity, Total Amount, and Total Work Amount** (omitting Paid/Due/Cash details) + downloadable Work Summary PDF.
+- **Verified-Gated My Memos & Payments**: Individual Memo PDF/Print/WhatsApp sharing, **A4 Landscape 2-per-page Monthly Package PDF** with automatic 2-day post-month-end download expiry (`Asia/Dhaka`), bKash/Nagad/Cash/Bank Payment Request submission with screenshot upload, and Official Payment Receipt PDFs.
+- **Notification Center & Support Tickets**: Read/unread tracking and full support messaging threads.
 
 ---
 
-## What to Add in Future Phases (Phase 2+)
+## Secrets & Backend Configuration
 
-When cloud sync and push notifications are enabled in upcoming phases, configure these safely via the **Secrets panel in AI Studio** (never hardcode private keys in source files):
+Configure credentials safely in the **AI Studio Secrets panel** (never hardcode keys in source code or `.env`):
 
-- **Phase 2 (Cloud Database & Auth — Supabase):**
-  - `SUPABASE_URL` (Project URL)
-  - `SUPABASE_ANON_KEY` (Public client anon key only)
-  - **Important Security Rule:** **Never** put your Supabase `service_role` key or Admin initial password inside the APK. Privileged admin actions and scheduled jobs belong strictly on the server (Supabase Edge Functions + PostgreSQL RLS).
-- **Phase 7 (Push Notifications — FCM):**
-  - Firebase Cloud Messaging configuration (`google-services.json`) for daily 7:00 AM (`Asia/Dhaka`) due reminders, new memo alerts, and Friday Lucky Customer notifications.
+1. `ADMIN_INITIAL_PASSWORD` — Initial password for the `Admin` account (forced password change occurs on first login).
+2. `SUPABASE_URL` — Your Supabase project URL (`https://<project-ref>.supabase.co`).
+3. `SUPABASE_ANON_KEY` — Your Supabase public client `anon` key.
+
+> **Security Rule:** Never put Supabase `service_role` keys inside the APK or `.env.example`.
 
 ---
 
-## Exporting / Installing the APK
+## Supabase Backend & Scheduled Jobs Setup
 
-- In Google AI Studio, use the **Settings / Export** menu to download the APK/AAB or export the project ZIP.
-- Do not create `local.properties` or modify `debug.keystore` / `signingConfigs`.
+Ready-to-deploy backend artifacts are included in the repository:
+- **PostgreSQL Schema, RLS & FIFO RPC**: `supabase/migrations/001_hridoy_telecom_schema.sql`
+- **Asia/Dhaka Scheduled Edge Function**: `supabase/functions/scheduled-jobs/index.ts`
+
+To deploy to Supabase:
+1. Run `supabase db push` (or execute `001_hridoy_telecom_schema.sql` in the Supabase SQL Editor).
+2. Set `FCM_SERVER_KEY` (optional, for push dispatch) in Supabase Edge Function Secrets and deploy `supabase functions deploy scheduled-jobs`.
+3. Schedule `scheduled-jobs` hourly (and daily at 01:00 UTC = 07:00 AM `Asia/Dhaka`).

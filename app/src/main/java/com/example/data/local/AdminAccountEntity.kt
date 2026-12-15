@@ -38,6 +38,9 @@ interface AdminDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: AdminAccountEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: AdminAccountEntity)
+
     @Update
     suspend fun update(entity: AdminAccountEntity)
 }

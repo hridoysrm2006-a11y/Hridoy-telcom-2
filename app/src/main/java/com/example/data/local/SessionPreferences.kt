@@ -37,6 +37,8 @@ class SessionPreferences(private val context: Context) {
         val DEVICE_ID = stringPreferencesKey("device_id")
         val FAILED_ATTEMPTS = intPreferencesKey("failed_login_attempts")
         val LOCKOUT_UNTIL = longPreferencesKey("lockout_until_millis")
+        val CLOUD_TOKEN = stringPreferencesKey("cloud_session_token")
+        val LAST_CLOUD_SYNC = longPreferencesKey("last_cloud_sync_millis")
     }
 
     companion object {
@@ -60,7 +62,7 @@ class SessionPreferences(private val context: Context) {
         AppLanguage.entries.firstOrNull { it.code == code } ?: AppLanguage.ENGLISH
     }
 
-    suspend fun saveSession(userId: String, role: SessionRole) {
+    suspend fun saveSession(userId: String, role: SessionRole, cloudToken: String? = null) {
         context.sessionDataStore.edit { prefs ->
             prefs[Keys.USER_ID] = userId
             prefs[Keys.USER_ROLE] = role.name
@@ -68,16 +70,45 @@ class SessionPreferences(private val context: Context) {
             if (prefs[Keys.DEVICE_ID] == null) {
                 prefs[Keys.DEVICE_ID] = UUID.randomUUID().toString()
             }
+            if (!cloudToken.isNullOrBlank()) {
+                prefs[Keys.CLOUD_TOKEN] = cloudToken
+            }
             prefs[Keys.FAILED_ATTEMPTS] = 0
             prefs[Keys.LOCKOUT_UNTIL] = 0L
         }
     }
+
+    suspend fun setCloudToken(cloudToken: String?) {
+        context.sessionDataStore.edit { prefs ->
+            if (cloudToken.isNullOrBlank()) prefs.remove(Keys.CLOUD_TOKEN)
+            else prefs[Keys.CLOUD_TOKEN] = cloudToken
+        }
+    }
+
+    suspend fun getCloudToken(): String? =
+        context.sessionDataStore.data.first()[Keys.CLOUD_TOKEN]
+
+    suspend fun getOrCreateDeviceId(): String {
+        val current = context.sessionDataStore.data.first()[Keys.DEVICE_ID]
+        if (!current.isNullOrBlank()) return current
+        val created = UUID.randomUUID().toString()
+        context.sessionDataStore.edit { prefs -> prefs[Keys.DEVICE_ID] = created }
+        return created
+    }
+
+    suspend fun saveLastCloudSync(millis: Long) {
+        context.sessionDataStore.edit { prefs -> prefs[Keys.LAST_CLOUD_SYNC] = millis }
+    }
+
+    suspend fun getLastCloudSync(): Long? =
+        context.sessionDataStore.data.first()[Keys.LAST_CLOUD_SYNC]
 
     suspend fun clearSession() {
         context.sessionDataStore.edit { prefs ->
             prefs.remove(Keys.USER_ID)
             prefs.remove(Keys.USER_ROLE)
             prefs.remove(Keys.SESSION_EXPIRES_AT)
+            prefs.remove(Keys.CLOUD_TOKEN)
         }
     }
 

@@ -4,12 +4,28 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.core.i18n.AppLanguage
+import com.example.core.util.Formatters
+import com.example.domain.model.AppNotification
 import com.example.domain.model.CustomerProfile
+import com.example.domain.model.FridayWinnerRecord
+import com.example.domain.model.LoyaltyTxRecord
+import com.example.domain.model.MemoRecord
+import com.example.domain.model.PaymentMethod
+import com.example.domain.model.PaymentRecord
+import com.example.domain.model.PaymentRequestRecord
+import com.example.domain.model.ShopSettings
+import com.example.domain.model.SupportCategory
+import com.example.domain.model.SupportTicketRecord
 import com.example.domain.repository.AuthRepository
+import com.example.domain.repository.ShopRepository
+import com.example.domain.repository.SyncStatusInfo
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -24,8 +40,11 @@ enum class CustomerNavTab {
 
 data class DashboardUiState(
     val selectedTab: CustomerNavTab = CustomerNavTab.HOME,
+    val selectedMemoMonth: String = Formatters.currentDhakaYearMonth(),
+    val memoSearchQuery: String = "",
     val showDigitalCardSheet: Boolean = false,
     val showMonthlySummarySheet: Boolean = false,
+    val showLoyaltyHistorySheet: Boolean = false,
     val showEditProfileSheet: Boolean = false,
     val showLogoutDialog: Boolean = false,
     val editFullName: String = "",
@@ -33,11 +52,15 @@ data class DashboardUiState(
     val editCompanyName: String = "",
     val editEmail: String = "",
     val isSavingProfile: Boolean = false,
-    val profileSavedBanner: Boolean = false
+    val profileSavedBanner: Boolean = false,
+    val statusMessage: String? = null,
+    val syncStatusInfo: SyncStatusInfo? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CustomerDashboardViewModel(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val shopRepository: ShopRepository
 ) : ViewModel() {
 
     val customer: StateFlow<CustomerProfile?> = authRepository.activeCustomer.stateIn(
@@ -45,6 +68,36 @@ class CustomerDashboardViewModel(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = null
     )
+
+    val memos: StateFlow<List<MemoRecord>> = customer
+        .flatMapLatest { c -> if (c == null) flowOf(emptyList()) else shopRepository.observeCustomerMemos(c.id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val payments: StateFlow<List<PaymentRecord>> = customer
+        .flatMapLatest { c -> if (c == null) flowOf(emptyList()) else shopRepository.observeCustomerPayments(c.id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val paymentRequests: StateFlow<List<PaymentRequestRecord>> = customer
+        .flatMapLatest { c -> if (c == null) flowOf(emptyList()) else shopRepository.observeCustomerPaymentRequests(c.id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val tickets: StateFlow<List<SupportTicketRecord>> = customer
+        .flatMapLatest { c -> if (c == null) flowOf(emptyList()) else shopRepository.observeCustomerTickets(c.id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val loyaltyTransactions: StateFlow<List<LoyaltyTxRecord>> = customer
+        .flatMapLatest { c -> if (c == null) flowOf(emptyList()) else shopRepository.observeCustomerLoyalty(c.id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val notifications: StateFlow<List<AppNotification>> = customer
+        .flatMapLatest { c -> if (c == null) flowOf(emptyList()) else shopRepository.observeCustomerNotifications(c.id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val fridayWinners: StateFlow<List<FridayWinnerRecord>> = shopRepository.fridayWinners
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val settings: StateFlow<ShopSettings> = shopRepository.settings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ShopSettings())
 
     val currentLanguage: StateFlow<AppLanguage> = authRepository.currentLanguage.stateIn(
         scope = viewModelScope,
@@ -55,14 +108,42 @@ class CustomerDashboardViewModel(
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            val info = shopRepository.syncWithSupabaseIfConfigured()
+            _uiState.update { it.copy(syncStatusInfo = info) }
+        }
+    }
+
+    fun syncCloudNow() {
+        viewModelScope.launch {
+            val info = shopRepository.syncWithSupabaseIfConfigured()
+            _uiState.update { it.copy(syncStatusInfo = info, statusMessage = info.message) }
+        }
+    }
+
     fun selectTab(tab: CustomerNavTab) {
         _uiState.update { it.copy(selectedTab = tab, profileSavedBanner = false) }
     }
 
+    fun onMemoSearchChanged(query: String) {
+        _uiState.update { it.copy(memoSearchQuery = query) }
+    }
+
+    fun onMemoMonthChanged(yearMonth: String) {
+        _uiState.update { it.copy(selectedMemoMonth = yearMonth) }
+    }
+
+    fun clearStatusMessage() {
+        _uiState.update { it.copy(statusMessage = null) }
+    }
+
+    fun showStatus(message: String) {
+        _uiState.update { it.copy(statusMessage = message) }
+    }
+
     fun setLanguage(language: AppLanguage) {
-        viewModelScope.launch {
-            authRepository.setLanguage(language)
-        }
+        viewModelScope.launch { authRepository.setLanguage(language) }
     }
 
     fun openDigitalCard() {
@@ -79,6 +160,70 @@ class CustomerDashboardViewModel(
 
     fun closeMonthlySummary() {
         _uiState.update { it.copy(showMonthlySummarySheet = false) }
+    }
+
+    fun openLoyaltyHistory() {
+        _uiState.update { it.copy(showLoyaltyHistorySheet = true) }
+    }
+
+    fun closeLoyaltyHistory() {
+        _uiState.update { it.copy(showLoyaltyHistorySheet = false) }
+    }
+
+    fun submitPaymentRequest(
+        customerId: String,
+        amount: Double,
+        method: PaymentMethod,
+        transactionRef: String,
+        screenshotUri: String?,
+        note: String?,
+        onDone: () -> Unit
+    ) {
+        viewModelScope.launch {
+            shopRepository.submitPaymentRequest(customerId, amount, method, transactionRef, screenshotUri, note)
+                .onSuccess {
+                    showStatus("Payment request submitted for Admin review.")
+                    onDone()
+                }
+                .onFailure {
+                    showStatus(it.message ?: "Unable to submit payment request.")
+                }
+        }
+    }
+
+    fun createSupportTicket(
+        customerId: String,
+        category: SupportCategory,
+        subject: String,
+        initialMessage: String,
+        onDone: () -> Unit
+    ) {
+        viewModelScope.launch {
+            shopRepository.createSupportTicket(customerId, category, subject, initialMessage)
+                .onSuccess {
+                    showStatus("Support request sent to Hridoy Telecom.")
+                    onDone()
+                }
+                .onFailure {
+                    showStatus(it.message ?: "Failed to create support ticket.")
+                }
+        }
+    }
+
+    fun replySupportTicket(ticketId: String, customerName: String, message: String) {
+        viewModelScope.launch {
+            shopRepository.replySupportTicket(ticketId, "CUSTOMER", customerName, message, null)
+                .onSuccess { showStatus("Reply sent.") }
+                .onFailure { showStatus(it.message ?: "Unable to send reply.") }
+        }
+    }
+
+    fun markNotificationRead(notificationId: String) {
+        viewModelScope.launch { shopRepository.markNotificationRead(notificationId) }
+    }
+
+    fun markAllNotificationsRead(customerId: String) {
+        viewModelScope.launch { shopRepository.markAllNotificationsRead("CUSTOMER", customerId) }
     }
 
     fun openEditProfile(profile: CustomerProfile) {
@@ -167,10 +312,13 @@ class CustomerDashboardViewModel(
         }
     }
 
-    class Factory(private val authRepository: AuthRepository) : ViewModelProvider.Factory {
+    class Factory(
+        private val authRepository: AuthRepository,
+        private val shopRepository: ShopRepository
+    ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return CustomerDashboardViewModel(authRepository) as T
+            return CustomerDashboardViewModel(authRepository, shopRepository) as T
         }
     }
 }

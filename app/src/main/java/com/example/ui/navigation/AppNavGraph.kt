@@ -1,8 +1,15 @@
 package com.example.ui.navigation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -19,6 +26,7 @@ import com.example.ui.screens.login.LoginScreen
 import com.example.ui.screens.login.LoginViewModel
 import com.example.ui.screens.register.RegisterScreen
 import com.example.ui.screens.register.RegisterViewModel
+import com.example.ui.theme.DeepGreen
 
 object AppRoutes {
     const val LOGIN = "login"
@@ -32,12 +40,35 @@ object AppRoutes {
 fun HridoyTelecomNavHost(appContainer: AppContainer) {
     val navController = rememberNavController()
     val sessionState by appContainer.authRepository.authSessionState.collectAsStateWithLifecycle(
-        initialValue = AuthSessionState.Unauthenticated
+        initialValue = null
     )
 
-    LaunchedEffect(sessionState) {
+    val resolvedState = sessionState
+    if (resolvedState == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = DeepGreen)
+        }
+        return
+    }
+
+    val startDestination = when (resolvedState) {
+        is AuthSessionState.Customer -> AppRoutes.CUSTOMER_DASHBOARD
+        is AuthSessionState.Admin -> if (resolvedState.mustChangePassword) {
+            AppRoutes.ADMIN_FORCE_PASSWORD
+        } else {
+            AppRoutes.ADMIN_DASHBOARD
+        }
+        AuthSessionState.Unauthenticated -> AppRoutes.LOGIN
+    }
+
+    LaunchedEffect(resolvedState) {
         val currentRoute = navController.currentDestination?.route
-        when (val state = sessionState) {
+        when (resolvedState) {
             is AuthSessionState.Customer -> {
                 if (currentRoute != AppRoutes.CUSTOMER_DASHBOARD) {
                     navController.navigate(AppRoutes.CUSTOMER_DASHBOARD) {
@@ -47,7 +78,7 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
                 }
             }
             is AuthSessionState.Admin -> {
-                val target = if (state.mustChangePassword) {
+                val target = if (resolvedState.mustChangePassword) {
                     AppRoutes.ADMIN_FORCE_PASSWORD
                 } else {
                     AppRoutes.ADMIN_DASHBOARD
@@ -60,7 +91,7 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
                 }
             }
             AuthSessionState.Unauthenticated -> {
-                if (currentRoute != AppRoutes.LOGIN && currentRoute != AppRoutes.REGISTER && currentRoute != null) {
+                if (currentRoute != null && currentRoute != AppRoutes.LOGIN && currentRoute != AppRoutes.REGISTER) {
                     navController.navigate(AppRoutes.LOGIN) {
                         popUpTo(0) { inclusive = true }
                         launchSingleTop = true
@@ -72,7 +103,7 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
 
     NavHost(
         navController = navController,
-        startDestination = AppRoutes.LOGIN
+        startDestination = startDestination
     ) {
         composable(AppRoutes.LOGIN) {
             val loginViewModel: LoginViewModel = viewModel(
@@ -81,9 +112,11 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
             LoginScreen(
                 viewModel = loginViewModel,
                 onCustomerLoginSuccess = {
-                    navController.navigate(AppRoutes.CUSTOMER_DASHBOARD) {
-                        popUpTo(AppRoutes.LOGIN) { inclusive = true }
-                        launchSingleTop = true
+                    if (navController.currentDestination?.route != AppRoutes.CUSTOMER_DASHBOARD) {
+                        navController.navigate(AppRoutes.CUSTOMER_DASHBOARD) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 },
                 onAdminLoginSuccess = { mustChangePassword ->
@@ -92,9 +125,11 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
                     } else {
                         AppRoutes.ADMIN_DASHBOARD
                     }
-                    navController.navigate(target) {
-                        popUpTo(AppRoutes.LOGIN) { inclusive = true }
-                        launchSingleTop = true
+                    if (navController.currentDestination?.route != target) {
+                        navController.navigate(target) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 },
                 onNavigateToRegister = {
@@ -113,9 +148,11 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
                 viewModel = registerViewModel,
                 onBackClick = { navController.popBackStack() },
                 onRegistrationSuccess = {
-                    navController.navigate(AppRoutes.CUSTOMER_DASHBOARD) {
-                        popUpTo(AppRoutes.LOGIN) { inclusive = true }
-                        launchSingleTop = true
+                    if (navController.currentDestination?.route != AppRoutes.CUSTOMER_DASHBOARD) {
+                        navController.navigate(AppRoutes.CUSTOMER_DASHBOARD) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 }
             )
@@ -123,14 +160,16 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
 
         composable(AppRoutes.CUSTOMER_DASHBOARD) {
             val dashboardViewModel: CustomerDashboardViewModel = viewModel(
-                factory = CustomerDashboardViewModel.Factory(appContainer.authRepository)
+                factory = CustomerDashboardViewModel.Factory(appContainer.authRepository, appContainer.shopRepository)
             )
             CustomerDashboardScreen(
                 viewModel = dashboardViewModel,
                 onLoggedOut = {
-                    navController.navigate(AppRoutes.LOGIN) {
-                        popUpTo(0) { inclusive = true }
-                        launchSingleTop = true
+                    if (navController.currentDestination?.route != AppRoutes.LOGIN) {
+                        navController.navigate(AppRoutes.LOGIN) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 }
             )
@@ -138,20 +177,24 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
 
         composable(AppRoutes.ADMIN_FORCE_PASSWORD) {
             val adminViewModel: AdminViewModel = viewModel(
-                factory = AdminViewModel.Factory(appContainer.authRepository)
+                factory = AdminViewModel.Factory(appContainer.authRepository, appContainer.shopRepository)
             )
             AdminForcePasswordScreen(
                 viewModel = adminViewModel,
                 onPasswordChanged = {
-                    navController.navigate(AppRoutes.ADMIN_DASHBOARD) {
-                        popUpTo(0) { inclusive = true }
-                        launchSingleTop = true
+                    if (navController.currentDestination?.route != AppRoutes.ADMIN_DASHBOARD) {
+                        navController.navigate(AppRoutes.ADMIN_DASHBOARD) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 },
                 onLoggedOut = {
-                    navController.navigate(AppRoutes.LOGIN) {
-                        popUpTo(0) { inclusive = true }
-                        launchSingleTop = true
+                    if (navController.currentDestination?.route != AppRoutes.LOGIN) {
+                        navController.navigate(AppRoutes.LOGIN) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 }
             )
@@ -159,14 +202,16 @@ fun HridoyTelecomNavHost(appContainer: AppContainer) {
 
         composable(AppRoutes.ADMIN_DASHBOARD) {
             val adminViewModel: AdminViewModel = viewModel(
-                factory = AdminViewModel.Factory(appContainer.authRepository)
+                factory = AdminViewModel.Factory(appContainer.authRepository, appContainer.shopRepository)
             )
             AdminDashboardScreen(
                 viewModel = adminViewModel,
                 onLoggedOut = {
-                    navController.navigate(AppRoutes.LOGIN) {
-                        popUpTo(0) { inclusive = true }
-                        launchSingleTop = true
+                    if (navController.currentDestination?.route != AppRoutes.LOGIN) {
+                        navController.navigate(AppRoutes.LOGIN) {
+                            popUpTo(0) { inclusive = true }
+                            launchSingleTop = true
+                        }
                     }
                 }
             )
