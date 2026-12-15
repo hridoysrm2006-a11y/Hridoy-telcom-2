@@ -1,0 +1,6 @@
+{
+  "name": "Hridoy Telecom",
+  "description": "Shop management and customer service platform for Hridoy Telecom with bilingual Bengali and English support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
